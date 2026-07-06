@@ -2,7 +2,7 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   appendChat, jobsDir, markChatDelivered, scanPending, updateJob, watchJobs,
@@ -87,7 +87,13 @@ function schedule(): void {
   timer = setTimeout(async () => {
     if (running) return schedule()
     running = true
-    try { await dispatchPending() } finally { running = false }
+    try {
+      await dispatchPending()
+    } catch (err) {
+      console.error('[monster-factory] dispatch failed:', err)
+    } finally {
+      running = false
+    }
   }, 300)
 }
 
@@ -96,6 +102,7 @@ async function heartbeat(): Promise<void> {
 }
 
 await mcp.connect(new StdioServerTransport())
+await mkdir(jobsDir(), { recursive: true }).catch(() => {})
 await heartbeat()
 setInterval(heartbeat, 20_000)
 schedule()
