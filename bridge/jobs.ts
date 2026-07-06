@@ -1,6 +1,6 @@
 import { watch } from 'node:fs'
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { basename, join, resolve, sep } from 'node:path'
 
 export type JobStatus =
   | 'queued' | 'analyzing' | 'modeling' | 'texturing'
@@ -105,6 +105,17 @@ export async function updateJob(id: string, patch: Partial<Job>): Promise<Job | 
   Object.assign(job, patch)
   await writeJob(job)
   return job
+}
+
+export type DeleteResult = 'deleted' | 'not_found' | 'active'
+
+export async function deleteJob(id: string): Promise<DeleteResult> {
+  if (!id.startsWith('j_') || basename(id) !== id) return 'not_found'
+  const job = await getJob(id)
+  if (!job) return 'not_found'
+  if (job.status !== 'done' && job.status !== 'failed') return 'active'
+  await rm(join(jobsDir(), id), { recursive: true, force: true })
+  return 'deleted'
 }
 
 export async function appendChat(

@@ -49,6 +49,28 @@ describe('job store', () => {
     expect(c?.job.chat.length).toBe(2)
   })
 
+  test('deleteJob: removes terminal job directory', async () => {
+    const job = await store.createJob(PNG, 'png', '지울것')
+    await store.updateJob(job.id, { status: 'done' })
+    expect(await store.deleteJob(job.id)).toBe('deleted')
+    expect(await store.getJob(job.id)).toBeNull()
+    const list = await store.listJobs()
+    expect(list.some(j => j.id === job.id)).toBe(false)
+  })
+
+  test('deleteJob: rejects active job', async () => {
+    const job = await store.createJob(PNG, 'png', '작업중')
+    await store.updateJob(job.id, { status: 'modeling' })
+    expect(await store.deleteJob(job.id)).toBe('active')
+    expect(await store.getJob(job.id)).not.toBeNull()
+  })
+
+  test('deleteJob: not_found for missing or invalid id', async () => {
+    expect(await store.deleteJob('j_none')).toBe('not_found')
+    expect(await store.deleteJob('../refs')).toBe('not_found')
+    expect(await store.deleteJob('j_x/../..')).toBe('not_found')
+  })
+
   test('scanPending: new_job until dispatched, chat until marked', async () => {
     const job = await store.createJob(PNG, 'png', 'x')
     let pending = await store.scanPending()

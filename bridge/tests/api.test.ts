@@ -91,6 +91,28 @@ describe('api', () => {
     expect((await fetch(`${base}/api/jobs/${job.id}/files/none.png`)).status).toBe(404)
   })
 
+  test('DELETE /api/jobs/:id removes terminal job', async () => {
+    const job = await (await upload('삭제대상')).json()
+    const store = await import('../jobs')
+    await store.updateJob(job.id, { status: 'done' })
+    const res = await fetch(`${base}/api/jobs/${job.id}`, { method: 'DELETE' })
+    expect(res.status).toBe(204)
+    expect((await fetch(`${base}/api/jobs/${job.id}`)).status).toBe(404)
+  })
+
+  test('DELETE /api/jobs/:id returns 409 for active job', async () => {
+    const job = await (await upload('작업중')).json()
+    const store = await import('../jobs')
+    await store.updateJob(job.id, { status: 'rendering' })
+    const res = await fetch(`${base}/api/jobs/${job.id}`, { method: 'DELETE' })
+    expect(res.status).toBe(409)
+    expect((await fetch(`${base}/api/jobs/${job.id}`)).status).toBe(200)
+  })
+
+  test('DELETE /api/jobs/:id returns 404 for missing job', async () => {
+    expect((await fetch(`${base}/api/jobs/j_none`, { method: 'DELETE' })).status).toBe(404)
+  })
+
   test('GET /api/status reports api up', async () => {
     const status = await (await fetch(`${base}/api/status`)).json()
     expect(status.api).toBe(true)

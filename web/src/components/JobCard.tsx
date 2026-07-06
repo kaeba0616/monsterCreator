@@ -1,12 +1,49 @@
-import { useState } from 'react'
-import { retryJob, fileUrl } from '../api'
+import { useEffect, useRef, useState } from 'react'
+import { deleteJob, retryJob, fileUrl } from '../api'
 import { STATUS_LABEL, STATUS_ORDER, type Job } from '../types'
 
 const STALE_MS = 10 * 60 * 1000
 const ACTIVE: Job['status'][] = ['analyzing', 'modeling', 'texturing', 'animating', 'rendering']
 
+function DeleteButton({ jobId, onError }: { jobId: string; onError: (msg: string) => void }) {
+  const [armed, setArmed] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>()
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const handleClick = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!armed) {
+      setArmed(true)
+      timer.current = setTimeout(() => setArmed(false), 3000)
+      return
+    }
+    clearTimeout(timer.current)
+    setArmed(false)
+    try {
+      await deleteJob(jobId)
+    } catch (err) {
+      onError(err instanceof Error ? err.message : '삭제 실패')
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      onBlur={() => { clearTimeout(timer.current); setArmed(false) }}
+      className={`text-xs px-2 py-1 rounded transition-colors ${
+        armed ? 'bg-red-700 hover:bg-red-600 text-white' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-400'
+      }`}
+    >
+      {armed ? '정말 삭제?' : '삭제'}
+    </button>
+  )
+}
+
 export default function JobCard({ job, onClick }: { job: Job; onClick: () => void }) {
   const [retryFailed, setRetryFailed] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const thumb = job.status === 'done' && job.outputs.thumbnail
     ? fileUrl(job.id, job.outputs.thumbnail)
     : fileUrl(job.id, job.input)
@@ -57,13 +94,16 @@ export default function JobCard({ job, onClick }: { job: Job; onClick: () => voi
       {job.status === 'failed' ? (
         <div className="mt-2 space-y-1">
           <p className="text-xs text-red-400 line-clamp-2">{job.error}</p>
-          <button
-            type="button"
-            className="text-xs px-2 py-1 rounded bg-red-800 hover:bg-red-700"
-            onClick={handleRetry}
-          >
-            재시도
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              className="text-xs px-2 py-1 rounded bg-red-800 hover:bg-red-700"
+              onClick={handleRetry}
+            >
+              재시도
+            </button>
+            <DeleteButton jobId={job.id} onError={setDeleteError} />
+          </div>
           {retryFailed && <p className="text-xs text-red-400">재시도 요청 실패 — 서버 상태를 확인하세요</p>}
         </div>
       ) : job.status !== 'done' ? (
@@ -74,8 +114,12 @@ export default function JobCard({ job, onClick }: { job: Job; onClick: () => voi
           <p className="mt-1 text-xs text-zinc-400 truncate">{job.progress}</p>
         </div>
       ) : (
-        <p className="mt-1 text-xs text-zinc-500">{job.animations.join(' · ') || 'idle'}</p>
+        <div className="mt-1 flex items-center justify-between gap-1">
+          <p className="text-xs text-zinc-500 truncate">{job.animations.join(' · ') || 'idle'}</p>
+          <DeleteButton jobId={job.id} onError={setDeleteError} />
+        </div>
       )}
+      {deleteError && <p className="mt-1 text-xs text-red-400">{deleteError}</p>}
     </div>
   )
 }

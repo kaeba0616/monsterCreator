@@ -14,6 +14,13 @@ export function useJobs(): Job[] {
       const job: Job = JSON.parse((e as MessageEvent).data)
       setById(prev => ({ ...prev, [job.id]: job }))
     })
+    es.addEventListener('job-deleted', (e) => {
+      const { id }: { id: string } = JSON.parse((e as MessageEvent).data)
+      setById(prev => {
+        const { [id]: _, ...rest } = prev
+        return rest
+      })
+    })
     return () => es.close()
   }, [])
 

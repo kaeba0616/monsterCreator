@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import {
-  appendChat, createJob, getJob, jobsDir, listJobs, updateJob, watchJobs, type Job,
+  appendChat, createJob, deleteJob, getJob, jobsDir, listJobs, updateJob, watchJobs, type Job,
 } from './jobs'
 
 const EXT_BY_MIME: Record<string, string> = {
@@ -84,6 +84,14 @@ async function route(req: Request): Promise<Response> {
   if (!action && req.method === 'GET') {
     const job = await getJob(id)
     return job ? json(job) : json({ error: 'not found' }, 404)
+  }
+
+  if (!action && req.method === 'DELETE') {
+    const result = await deleteJob(id)
+    if (result === 'not_found') return json({ error: 'not found' }, 404)
+    if (result === 'active') return json({ error: '작업이 진행 중입니다 — 완료 후 삭제할 수 있습니다' }, 409)
+    broadcast('job-deleted', { id })
+    return new Response(null, { status: 204 })
   }
 
   if (action === 'chat' && req.method === 'POST') {

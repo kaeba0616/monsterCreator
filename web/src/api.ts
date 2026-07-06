@@ -28,5 +28,15 @@ export async function retryJob(id: string): Promise<Job> {
   return expectOk(await fetch(`/api/jobs/${id}/retry`, { method: 'POST' }))
 }
 
+export async function deleteJob(id: string): Promise<void> {
+  const res = await fetch(`/api/jobs/${id}`, { method: 'DELETE' })
+  if (!res.ok) {
+    const body = await res.text()
+    let msg = body
+    try { msg = JSON.parse(body).error ?? body } catch { /* plain text */ }
+    throw new Error(msg)
+  }
+}
+
 export const fileUrl = (id: string, name: string) =>
   `/api/jobs/${id}/files/${encodeURIComponent(name)}`
