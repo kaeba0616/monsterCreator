@@ -1,18 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sendChat } from '../api'
 import type { Job } from '../types'
 
 export default function ChatPanel({ job }: { job: Job }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sendFailed, setSendFailed] = useState(false)
+  const bottomRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [job.chat.length])
 
   const submit = async () => {
     const t = text.trim()
     if (!t || busy) return
     setBusy(true)
+    setSendFailed(false)
     try {
       await sendChat(job.id, t)
       setText('')
+    } catch {
+      setSendFailed(true)
     } finally {
       setBusy(false)
     }
@@ -38,12 +47,13 @@ export default function ChatPanel({ job }: { job: Job }) {
             )}
           </div>
         ))}
+        <div ref={bottomRef} />
       </div>
       <div className="mt-3 flex gap-2">
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && submit()}
+          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && submit()}
           placeholder="예: 점프해서 내려찍는 공격 추가"
           className="flex-1 rounded-lg bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-violet-500"
         />
@@ -54,6 +64,7 @@ export default function ChatPanel({ job }: { job: Job }) {
           전송
         </button>
       </div>
+      {sendFailed && <p className="mt-1 text-xs text-red-400">전송 실패 — 서버 상태를 확인하세요</p>}
     </div>
   )
 }
