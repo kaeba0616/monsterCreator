@@ -1,0 +1,7 @@
+{
+  "name": "monster-factory-bridge",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0"
+  }
+}

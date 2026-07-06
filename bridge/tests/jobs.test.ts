@@ -1,0 +1,70 @@
+import { describe, test, expect, beforeAll } from 'bun:test'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import * as store from '../jobs'
+
+beforeAll(async () => {
+  process.env.MF_JOBS_DIR = await mkdtemp(join(tmpdir(), 'mf-jobs-'))
+})
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+
+describe('job store', () => {
+  test('createJob writes input file and queued job.json', async () => {
+    const job = await store.createJob(PNG, 'png', '슬라임')
+    expect(job.id).toStartWith('j_')
+    expect(job.status).toBe('queued')
+    expect(job.input).toBe('input.png')
+    expect(job.dispatchedAt).toBeNull()
+    const onDisk = await store.getJob(job.id)
+    expect(onDisk?.name).toBe('슬라임')
+    expect(await Bun.file(join(store.jobsDir(), job.id, 'input.png')).exists()).toBe(true)
+  })
+
+  test('listJobs returns newest first', async () => {
+    const a = await store.createJob(PNG, 'png', 'a')
+    await Bun.sleep(5)
+    const b = await store.createJob(PNG, 'png', 'b')
+    const list = await store.listJobs()
+    const ids = list.map(j => j.id)
+    expect(ids.indexOf(b.id)).toBeLessThan(ids.indexOf(a.id))
+  })
+
+  test('updateJob patches fields and bumps updatedAt', async () => {
+    const job = await store.createJob(PNG, 'png', 'x')
+    await Bun.sleep(5)
+    const upd = await store.updateJob(job.id, { status: 'modeling', progress: '큐브 배치 중' })
+    expect(upd?.status).toBe('modeling')
+    expect(upd!.updatedAt > job.updatedAt).toBe(true)
+    expect(await store.updateJob('j_none', {})).toBeNull()
+  })
+
+  test('appendChat: user message starts undelivered, claude message delivered', async () => {
+    const job = await store.createJob(PNG, 'png', 'x')
+    const u = await store.appendChat(job.id, 'user', '공격 모션 추가해줘')
+    expect(u?.message.delivered).toBe(false)
+    const c = await store.appendChat(job.id, 'claude', '만들었어요')
+    expect(c?.message.delivered).toBe(true)
+    expect(c?.job.chat.length).toBe(2)
+  })
+
+  test('scanPending: new_job until dispatched, chat until marked', async () => {
+    const job = await store.createJob(PNG, 'png', 'x')
+    let pending = await store.scanPending()
+    expect(pending.some(p => p.kind === 'new_job' && p.job.id === job.id)).toBe(true)
+
+    await store.updateJob(job.id, { dispatchedAt: new Date().toISOString() })
+    pending = await store.scanPending()
+    expect(pending.some(p => p.kind === 'new_job' && p.job.id === job.id)).toBe(false)
+
+    const { message } = (await store.appendChat(job.id, 'user', '수정해줘'))!
+    pending = await store.scanPending()
+    const chat = pending.find(p => p.kind === 'chat' && p.job.id === job.id)
+    expect(chat?.message?.text).toBe('수정해줘')
+
+    await store.markChatDelivered(job.id, message.id)
+    pending = await store.scanPending()
+    expect(pending.some(p => p.kind === 'chat' && p.job.id === job.id)).toBe(false)
+  })
+})
