@@ -1,6 +1,7 @@
 import type { Job } from '../types'
 import { STATUS_LABEL } from '../types'
 import ChatPanel from './ChatPanel'
+import ModelViewer from './ModelViewer'
 import VideoPanel from './VideoPanel'
 
 export default function JobDetail({ job, onClose }: { job: Job; onClose: () => void }) {
@@ -21,10 +22,7 @@ export default function JobDetail({ job, onClose }: { job: Job; onClose: () => v
         </div>
         {job.error && <p className="mb-4 text-sm text-red-400">{job.error}</p>}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="min-h-72 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center">
-            {/* Task 9에서 ModelViewer로 교체 */}
-            <p className="text-sm text-zinc-500">3D 뷰어 (다음 태스크)</p>
-          </div>
+          <ModelViewer job={job} />
           <VideoPanel job={job} />
           <ChatPanel job={job} />
         </div>
