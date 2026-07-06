@@ -15,7 +15,7 @@ export default function ModelViewer({ job }: { job: Job }) {
   const gltfName = job.outputs.gltf
 
   useEffect(() => {
-    if (!gltfName || !mountRef.current) return
+    if (!gltfName || failed || !mountRef.current) return
     const mount = mountRef.current
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(45, mount.clientWidth / mount.clientHeight, 0.1, 1000)
@@ -87,13 +87,23 @@ export default function ModelViewer({ job }: { job: Job }) {
       disposed = true
       cancelAnimationFrame(raf)
       ro.disconnect()
+      scene.traverse((o) => {
+        const mesh = o as THREE.Mesh
+        if (!mesh.isMesh) return
+        mesh.geometry?.dispose()
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        for (const mat of mats as THREE.MeshStandardMaterial[]) {
+          mat.map?.dispose()
+          mat.dispose()
+        }
+      })
       controls.dispose()
       renderer.dispose()
       mount.removeChild(renderer.domElement)
       mixerRef.current = null
       clipsRef.current = []
     }
-  }, [job.id, gltfName])
+  }, [job.id, gltfName, failed])
 
   const selectClip = (name: string) => {
     const mixer = mixerRef.current
@@ -104,7 +114,7 @@ export default function ModelViewer({ job }: { job: Job }) {
     setActive(name)
   }
 
-  if (!gltfName) {
+  if (!gltfName || failed) {
     return (
       <div className="min-h-72 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center">
         <p className="text-sm text-zinc-500">{failed ? '모델 로드 실패' : '완료되면 3D 미리보기가 표시됩니다'}</p>
