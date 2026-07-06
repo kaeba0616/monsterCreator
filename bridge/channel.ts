@@ -4,6 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { startServer } from './api'
 import {
   appendChat, jobsDir, markChatDelivered, scanPending, updateJob, watchJobs,
 } from './jobs'
@@ -107,3 +108,11 @@ await heartbeat()
 setInterval(heartbeat, 20_000)
 schedule()
 watchJobs(schedule)
+
+// 웹 UI용 API 서버를 함께 기동 (stdout은 MCP 프로토콜 전용 — 로그는 stderr로)
+try {
+  const server = startServer()
+  console.error(`[monster-factory] API 서버 시작: http://127.0.0.1:${server.port}`)
+} catch (err) {
+  console.error('[monster-factory] API 서버 시작 실패 (이미 실행 중이면 무시해도 됨):', err)
+}
