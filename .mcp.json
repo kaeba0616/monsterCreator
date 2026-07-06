@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "monster-factory": { "command": "bun", "args": ["./bridge/channel.ts"] }
+  }
+}
