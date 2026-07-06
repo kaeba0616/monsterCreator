@@ -11,7 +11,7 @@ import sys
 import urllib.error
 import urllib.request
 
-URL = "http://localhost:4000/bb-mcp"
+URL = "http://127.0.0.1:4000/bb-mcp"
 _session_id = None
 
 

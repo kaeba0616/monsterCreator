@@ -40,9 +40,11 @@ async function handleUpload(req: Request): Promise<Response> {
   const form = await req.formData()
   const image = form.get('image')
   if (!(image instanceof File)) return json({ error: 'image 파일이 필요합니다' }, 400)
+  if (image.size > 10 * 1024 * 1024) return json({ error: '이미지가 너무 큽니다 (최대 10MB)' }, 400)
   const ext = EXT_BY_MIME[image.type]
   if (!ext) return json({ error: `지원하지 않는 형식: ${image.type}` }, 400)
-  const name = (form.get('name') as string | null) || image.name.replace(/\.[^.]+$/, '') || '이름없음'
+  const rawName = form.get('name')
+  const name = (typeof rawName === 'string' && rawName) || image.name.replace(/\.[^.]+$/, '') || '이름없음'
   const job = await createJob(new Uint8Array(await image.arrayBuffer()), ext, name)
   return json(job, 201)
 }
@@ -87,6 +89,11 @@ async function route(req: Request): Promise<Response> {
   if (action === 'chat' && req.method === 'POST') {
     const { text } = (await req.json()) as { text?: string }
     if (!text?.trim()) return json({ error: 'text가 필요합니다' }, 400)
+    const job = await getJob(id)
+    if (!job) return json({ error: 'not found' }, 404)
+    if (job.status !== 'done' && job.status !== 'failed') {
+      return json({ error: '작업이 진행 중입니다 — 완료 후 수정 요청을 보내주세요' }, 409)
+    }
     const result = await appendChat(id, 'user', text.trim())
     return result ? json(result.job) : json({ error: 'not found' }, 404)
   }

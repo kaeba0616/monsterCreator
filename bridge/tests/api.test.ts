@@ -42,6 +42,8 @@ describe('api', () => {
 
   test('POST chat appends undelivered user message', async () => {
     const job = await (await upload()).json()
+    const store = await import('../jobs')
+    await store.updateJob(job.id, { status: 'done' })
     const res = await fetch(`${base}/api/jobs/${job.id}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -50,6 +52,23 @@ describe('api', () => {
     const updated = await res.json()
     expect(updated.chat.at(-1).text).toBe('날개 크게')
     expect(updated.chat.at(-1).delivered).toBe(false)
+  })
+
+  test('POST chat on active job returns 409', async () => {
+    const job = await (await upload()).json()
+    const res = await fetch(`${base}/api/jobs/${job.id}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: '날개 크게' }),
+    })
+    expect(res.status).toBe(409)
+  })
+
+  test('POST /api/jobs rejects images over 10MB', async () => {
+    const fd = new FormData()
+    fd.append('image', new File([new Uint8Array(11 * 1024 * 1024)], 'big.png', { type: 'image/png' }))
+    const res = await fetch(`${base}/api/jobs`, { method: 'POST', body: fd })
+    expect(res.status).toBe(400)
   })
 
   test('POST retry resets to queued/undispatched', async () => {

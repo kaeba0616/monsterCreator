@@ -1,7 +1,12 @@
 import type { Job } from './types'
 
 async function expectOk(res: Response): Promise<Job> {
-  if (!res.ok) throw new Error(await res.text())
+  if (!res.ok) {
+    const body = await res.text()
+    let msg = body
+    try { msg = JSON.parse(body).error ?? body } catch { /* plain text */ }
+    throw new Error(msg)
+  }
   return res.json()
 }
 

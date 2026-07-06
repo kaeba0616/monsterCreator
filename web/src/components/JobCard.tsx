@@ -38,7 +38,11 @@ export default function JobCard({ job, onClick }: { job: Job; onClick: () => voi
       className="cursor-pointer text-left rounded-xl border border-zinc-700 bg-zinc-900 p-3 hover:border-violet-500 transition-colors"
     >
       <div className="aspect-square rounded-lg bg-[conic-gradient(#3f3f46_90deg,#27272a_90deg_180deg,#3f3f46_180deg_270deg,#27272a_270deg)] bg-[length:24px_24px] flex items-center justify-center overflow-hidden">
-        <img src={thumb} alt={job.name} className="max-w-full max-h-full object-contain [image-rendering:pixelated]" />
+        <img
+          src={thumb} alt={job.name}
+          className="max-w-full max-h-full object-contain [image-rendering:pixelated]"
+          onError={(e) => { e.currentTarget.style.display = 'none' }}
+        />
       </div>
       <div className="mt-2 flex items-center justify-between">
         <span className="font-semibold">{job.name}</span>

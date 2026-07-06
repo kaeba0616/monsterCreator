@@ -5,7 +5,7 @@ import type { Job } from '../types'
 export default function ChatPanel({ job }: { job: Job }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const [sendFailed, setSendFailed] = useState(false)
+  const [failMsg, setFailMsg] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -16,12 +16,12 @@ export default function ChatPanel({ job }: { job: Job }) {
     const t = text.trim()
     if (!t || busy) return
     setBusy(true)
-    setSendFailed(false)
+    setFailMsg('')
     try {
       await sendChat(job.id, t)
       setText('')
-    } catch {
-      setSendFailed(true)
+    } catch (err) {
+      setFailMsg(err instanceof Error && err.message ? err.message : '전송 실패 — 서버 상태를 확인하세요')
     } finally {
       setBusy(false)
     }
@@ -64,7 +64,7 @@ export default function ChatPanel({ job }: { job: Job }) {
           전송
         </button>
       </div>
-      {sendFailed && <p className="mt-1 text-xs text-red-400">전송 실패 — 서버 상태를 확인하세요</p>}
+      {failMsg && <p className="mt-1 text-xs text-red-400">{failMsg}</p>}
     </div>
   )
 }
