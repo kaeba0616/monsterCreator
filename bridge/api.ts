@@ -135,6 +135,9 @@ export function startServer(port = Number(process.env.MF_API_PORT ?? 5174)) {
     const job = await getJob(jobId)
     if (job) broadcast('job', job satisfies Job)
   })
+  // 프록시가 백엔드 사망을 클라이언트에 전파하지 않으므로, 주기 ping으로
+  // 클라이언트 워치독이 죽은 연결을 감지해 재접속할 수 있게 한다
+  setInterval(() => broadcast('ping', Date.now()), 5_000)
   return server
 }
 

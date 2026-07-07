@@ -71,6 +71,18 @@ describe('job store', () => {
     expect(await store.deleteJob('j_x/../..')).toBe('not_found')
   })
 
+  test('watchJobs: polling backstop fires onChange without watch events', async () => {
+    const fired: string[] = []
+    const stop = store.watchJobs(id => fired.push(id))
+    try {
+      const job = await store.createJob(PNG, 'png', '감시대상')
+      await new Promise(r => setTimeout(r, 1500))
+      expect(fired).toContain(job.id)
+    } finally {
+      stop()
+    }
+  })
+
   test('scanPending: new_job until dispatched, chat until marked', async () => {
     const job = await store.createJob(PNG, 'png', 'x')
     let pending = await store.scanPending()

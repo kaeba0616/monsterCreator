@@ -154,24 +154,27 @@ export async function scanPending(): Promise<PendingEvent[]> {
 }
 
 export function watchJobs(onChange: (jobId: string) => void): () => void {
+  // recursive fs.watch는 Bun/Linux에서 프로세스에 따라 조용히 이벤트를 흘리므로
+  // 저지연 가속용으로만 쓰고, 1초 updatedAt 폴링이 전달을 보장한다
+  let closeWatcher = () => {}
   try {
     const watcher = watch(jobsDir(), { recursive: true }, (_event, filename) => {
       if (typeof filename === 'string' && filename.endsWith('job.json')) {
         onChange(filename.split(sep)[0])
       }
     })
-    return () => watcher.close()
+    closeWatcher = () => watcher.close()
   } catch {
-    // recursive watch 미지원 환경: updatedAt 폴링 폴백
-    const seen = new Map<string, string>()
-    const timer = setInterval(async () => {
-      for (const job of await listJobs()) {
-        if (seen.get(job.id) !== job.updatedAt) {
-          seen.set(job.id, job.updatedAt)
-          onChange(job.id)
-        }
-      }
-    }, 1000)
-    return () => clearInterval(timer)
+    // watch 미지원 환경: 폴링만으로 동작
   }
+  const seen = new Map<string, string>()
+  const timer = setInterval(async () => {
+    for (const job of await listJobs()) {
+      if (seen.get(job.id) !== job.updatedAt) {
+        seen.set(job.id, job.updatedAt)
+        onChange(job.id)
+      }
+    }
+  }, 1000)
+  return () => { closeWatcher(); clearInterval(timer) }
 }
