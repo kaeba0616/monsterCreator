@@ -17,8 +17,9 @@ export default function ModelViewer({ job }: { job: Job }) {
   useEffect(() => {
     if (!gltfName || failed || !mountRef.current) return
     const mount = mountRef.current
+    const FOV = 45
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(45, mount.clientWidth / mount.clientHeight, 0.1, 1000)
+    const camera = new THREE.PerspectiveCamera(FOV, mount.clientWidth / mount.clientHeight, 0.01, 1000)
     camera.position.set(28, 20, -36)
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true })
     renderer.setPixelRatio(window.devicePixelRatio)
@@ -33,6 +34,26 @@ export default function ModelViewer({ job }: { job: Job }) {
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.target.set(0, 6, 0)
     controls.enableDamping = true
+
+    // glTF 익스포트 스케일(Blockbench는 1/16)에 무관하게 모델을 화면에 꽉 채운다.
+    // 바운딩 스피어 반지름으로 카메라 거리를 계산하고, idle 이외 모션(점프 등)이
+    // 프레임을 벗어나지 않도록 여유 배수를 둔다.
+    const frameModel = (obj: THREE.Object3D) => {
+      const box = new THREE.Box3().setFromObject(obj)
+      if (box.isEmpty()) return
+      const sphere = box.getBoundingSphere(new THREE.Sphere())
+      const center = sphere.center
+      const radius = Math.max(sphere.radius, 1e-4)
+      const PADDING = 1.9
+      const dist = (radius / Math.sin((FOV * Math.PI) / 180 / 2)) * PADDING
+      const viewDir = new THREE.Vector3(0.55, 0.42, -0.72).normalize()
+      camera.position.copy(center).addScaledVector(viewDir, dist)
+      camera.near = Math.max(dist / 100, 0.001)
+      camera.far = dist * 100
+      camera.updateProjectionMatrix()
+      controls.target.copy(center)
+      controls.update()
+    }
 
     const clock = new THREE.Clock()
     let disposed = false
@@ -54,6 +75,7 @@ export default function ModelViewer({ job }: { job: Job }) {
           }
         })
         scene.add(gltf.scene)
+        frameModel(gltf.scene)
         const mixer = new THREE.AnimationMixer(gltf.scene)
         mixerRef.current = mixer
         clipsRef.current = gltf.animations
