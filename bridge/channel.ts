@@ -108,6 +108,8 @@ await heartbeat()
 setInterval(heartbeat, 20_000)
 schedule()
 watchJobs(schedule)
+// watch 이벤트를 놓쳐도 미전달 이벤트가 갇히지 않도록 주기 재스캔 백스톱
+setInterval(schedule, 5_000)
 
 // 웹 UI용 API 서버를 함께 기동 (stdout은 MCP 프로토콜 전용 — 로그는 stderr로)
 try {
