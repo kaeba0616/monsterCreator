@@ -101,4 +101,24 @@ describe('job store', () => {
     pending = await store.scanPending()
     expect(pending.some(p => p.kind === 'chat' && p.job.id === job.id)).toBe(false)
   })
+
+  test('scanPending: re-dispatches a queued job whose dispatch went stale', async () => {
+    const job = await store.createJob(PNG, 'png', '고아')
+    const dispatchedAt = new Date('2020-01-01T00:00:00Z').toISOString()
+    await store.updateJob(job.id, { dispatchedAt })
+    const t = Date.parse(dispatchedAt)
+
+    // 방금 디스패치됨 → 재디스패치 안 함
+    let pending = await store.scanPending(t + 10_000)
+    expect(pending.some(p => p.kind === 'new_job' && p.job.id === job.id)).toBe(false)
+
+    // 90초 넘게 queued로 방치 → 재디스패치
+    pending = await store.scanPending(t + 120_000)
+    expect(pending.some(p => p.kind === 'new_job' && p.job.id === job.id)).toBe(true)
+
+    // 세션이 집어서 status가 바뀌면 오래돼도 재디스패치 안 함
+    await store.updateJob(job.id, { status: 'analyzing' })
+    pending = await store.scanPending(t + 120_000)
+    expect(pending.some(p => p.kind === 'new_job' && p.job.id === job.id)).toBe(false)
+  })
 })

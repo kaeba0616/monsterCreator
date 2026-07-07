@@ -142,10 +142,19 @@ export async function markChatDelivered(id: string, messageId: string): Promise<
   await writeJob(job)
 }
 
-export async function scanPending(): Promise<PendingEvent[]> {
+// 디스패치 후 이 시간이 지나도 여전히 queued면 알림이 유실된 것으로 보고 재디스패치한다.
+// 세션이 작업을 집으면 첫 단계에서 status가 'analyzing'으로 바뀌므로, queued로 남아
+// 있다는 건 아무도 처리를 시작하지 않았다는 뜻이다.
+const REDISPATCH_STALE_MS = 90_000
+
+export async function scanPending(now = Date.now()): Promise<PendingEvent[]> {
   const out: PendingEvent[] = []
   for (const job of await listJobs()) {
-    if (job.status === 'queued' && !job.dispatchedAt) out.push({ kind: 'new_job', job })
+    if (job.status === 'queued') {
+      const dispatched = job.dispatchedAt ? Date.parse(job.dispatchedAt) : NaN
+      const stale = Number.isNaN(dispatched) || now - dispatched > REDISPATCH_STALE_MS
+      if (stale) out.push({ kind: 'new_job', job })
+    }
     for (const message of job.chat) {
       if (message.role === 'user' && !message.delivered) out.push({ kind: 'chat', job, message })
     }
